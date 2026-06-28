@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Grid Fault Detector — Live Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0d1117;color:#e6edf3;font-family:'Segoe UI',sans-serif;font-size:13px}
+
+  /* ── header ── */
+  header{background:#161b22;border-bottom:1px solid #30363d;padding:11px 20px;
+         display:flex;align-items:center;justify-content:space-between}
+  header h1{font-size:15px;font-weight:600;color:#58a6ff;letter-spacing:.3px}
+  .hright{display:flex;align-items:center;gap:14px}
+  .badge{display:flex;align-items:center;gap:6px;border-radius:20px;
+         padding:4px 12px;font-size:12px;border:1px solid;white-space:nowrap}
+  .badge.ok   {background:#1a2e1a;border-color:#2ea043;color:#3fb950}
+  .badge.fault{background:#2e1a1a;border-color:#f85149;color:#f85149}
+  .dot{width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .ws-pill{font-size:11px;padding:3px 9px;border-radius:4px;background:#21262d;color:#8b949e}
+
+  /* ── layout ── */
+  .layout{display:grid;grid-template-columns:175px 1fr 230px;gap:11px;padding:14px}
+
+  /* ── generic card ── */
+  .card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:13px;overflow:hidden}
+  .ct{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;
+      color:#8b949e;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center}
+
+  /* ── KPI column ── */
+  .kpi-col{display:flex;flex-direction:column;gap:9px}
+  .kpi{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:11px}
+  .kl{font-size:10px;color:#8b949e;text-transform:uppercase;letter-spacing:.5px}
+  .kv{font-size:24px;font-weight:700;margin:3px 0 2px}
+  .ks{font-size:10px;color:#8b949e}
+  .green{color:#3fb950}.red{color:#f85149}.yellow{color:#e3b341}.blue{color:#58a6ff}.dim{color:#8b949e}
+
+  /* ── charts ── */
+  .charts{display:flex;flex-direction:column;gap:11px}
+  .cw{position:relative;height:145px}
+
+  /* ── fault panel ── */
+  .right{display:flex;flex-direction:column;gap:11px}
+
+  .fault-box{font-size:20px;font-weight:700;text-align:center;padding:12px 0;
+             border-radius:6px;letter-spacing:.5px;transition:all .3s}
+  .fault-box.ok   {background:#0d2b0d;color:#3fb950}
+  .fault-box.fault{background:#2e1a1a;color:#f85149}
+
+  /* fault flags grid */
+  .flags{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .flag{border-radius:5px;padding:6px 8px;font-size:11px;font-weight:600;text-align:center;
+        background:#0d1117;border:1px solid #21262d;color:#8b949e;transition:all .3s}
+  .flag.active{border-color:#f85149;color:#f85149;background:#2e1a1a}
+
+  /* log */
+  .log-list{display:flex;flex-direction:column;gap:5px;max-height:160px;overflow-y:auto}
+  .log-item{font-size:11px;padding:4px 7px;border-radius:4px;
+            background:#2e1a1a;color:#f85149;border-left:2px solid #f85149}
+  .log-empty{font-size:11px;color:#8b949e}
+
+  pre{font-size:10px;color:#8b949e;background:#0d1117;border-radius:4px;
+      padding:7px;overflow:auto;max-height:95px}
+
+  ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#30363d;border-radius:4px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Grid Fault Detector — Arduino Mega 2560 / ZMPT101B + ACS712</h1>
+  <div class="hright">
+    <span class="ws-pill" id="ws-pill">⬤ Connecting…</span>
+    <div class="badge ok" id="sys-badge"><span class="dot"></span><span id="sys-text">Monitoring</span></div>
+    <span style="color:#8b949e;font-size:12px" id="clock"></span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── KPI column ── -->
+  <div class="kpi-col">
+    <div class="kpi">
+      <div class="kl">Voltage RMS</div>
+      <div class="kv green" id="kv">— V</div>
+      <div class="ks">Nom: 120 V ±10%</div>
+    </div>
+    <div class="kpi">
+      <div class="kl">Current RMS</div>
+      <div class="kv blue" id="ki">— A</div>
+      <div class="ks">Max: 4.5 A</div>
+    </div>
+    <div class="kpi">
+      <div class="kl">Frequency</div>
+      <div class="kv" id="kf" style="color:#e6edf3">— Hz</div>
+      <div class="ks">Nom: 60 Hz ±0.5</div>
+    </div>
+    <div class="kpi">
+      <div class="kl">Uptime</div>
+      <div class="kv dim" id="kt">—</div>
+      <div class="ks">Arduino millis()</div>
+    </div>
+    <div class="kpi">
+      <div class="kl">Packets / s</div>
+      <div class="kv dim" id="kpps">—</div>
+      <div class="ks">Serial rate</div>
+    </div>
+  </div>
+
+  <!-- ── Charts ── -->
+  <div class="charts">
+    <div class="card">
+      <div class="ct">
+        Voltage RMS — live
+        <span id="v-tag" style="font-size:10px;color:#3fb950">NORMAL</span>
+      </div>
+      <div class="cw"><canvas id="vChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">Current RMS — live</div>
+      <div class="cw"><canvas id="iChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">
+        Frequency — live
+        <span id="f-tag" style="font-size:10px;color:#3fb950">NORMAL</span>
+      </div>
+      <div class="cw"><canvas id="fChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ── Right panel ── -->
+  <div class="right">
+
+    <div class="card">
+      <div class="ct">Fault Status</div>
+      <div class="fault-box ok" id="fault-box">NORMAL</div>
+      <div class="flags">
+        <div class="flag" id="f-sag">Voltage Sag</div>
+        <div class="flag" id="f-swell">Voltage Swell</div>
+        <div class="flag" id="f-oc">Overcurrent</div>
+        <div class="flag" id="f-fu">Freq Low</div>
+        <div class="flag" id="f-fo">Freq High</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ct">Fault Log <span id="log-count" style="color:#8b949e">0 events</span></div>
+      <div class="log-list" id="log-list">
+        <div class="log-empty">No faults detected yet.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ct">Last JSON Packet</div>
+      <pre id="raw-json">Waiting for data…</pre>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Clock ────────────────────────────────────────────────────────────
+setInterval(() => { document.getElementById('clock').textContent = new Date().toLocaleTimeString(); }, 1000);
+
+// ── Rolling buffer (100 pts ≈ 50 s at 2 Hz, or 10 s at 10 Hz) ──────
+const MAX = 100;
+const tL=[], vD=[], iD=[], fD=[];
+const push = (a,v) => { a.push(v); if (a.length > MAX) a.shift(); };
+
+// ── Chart factory ────────────────────────────────────────────────────
+function mkChart(id, yLabel, yMin, yMax, color, refLines=[]) {
+  const datasets = [{
+    data: id==='vChart'?vD : id==='iChart'?iD : fD,
+    borderColor: color, borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false
+  }];
+  refLines.forEach(r => datasets.push({
+    data: Array(MAX).fill(r.v),
+    borderColor: r.c, borderWidth: 1, borderDash:[4,4], pointRadius:0, label:r.label
+  }));
+  return new Chart(document.getElementById(id), {
+    type: 'line',
+    data: { labels: tL, datasets },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{ legend:{ display: refLines.length > 0,
+        labels:{ color:'#8b949e', font:{size:9}, boxWidth:10, padding:6 }}},
+      scales:{
+        x:{ display:false },
+        y:{ min:yMin, max:yMax,
+            ticks:{color:'#8b949e',font:{size:9}},
+            grid:{color:'#21262d'},
+            title:{display:true,text:yLabel,color:'#8b949e',font:{size:9}} }
+      }
+    }
+  });
+}
+
+const vChart = mkChart('vChart','Voltage (V)',  80, 160, '#58a6ff',
+  [{v:108,c:'#e3b341',label:'Sag 108V'},{v:132,c:'#f85149',label:'Swell 132V'}]);
+const iChart = mkChart('iChart','Current (A)',  0,  6,   '#e3b341',
+  [{v:4.5,c:'#f85149',label:'Max 4.5A'}]);
+const fChart = mkChart('fChart','Freq (Hz)',   59, 61,  '#3fb950',
+  [{v:59.5,c:'#e3b341',label:'59.5Hz'},{v:60.5,c:'#e3b341',label:'60.5Hz'}]);
+
+function refreshCharts() {
+  [vChart,iChart,fChart].forEach(c=>c.update('none'));
+}
+
+// ── Fault log ────────────────────────────────────────────────────────
+let logCount = 0;
+let lastAnyFault = false;
+
+function addLogEntry(d) {
+  const list = document.getElementById('log-list');
+  // clear placeholder
+  if (list.querySelector('.log-empty')) list.innerHTML = '';
+
+  const types = [];
+  if (d.sag)   types.push('Voltage Sag');
+  if (d.swell) types.push('Voltage Swell');
+  if (d.oc)    types.push('Overcurrent');
+  if (d.fu)    types.push('Freq Undershoot');
+  if (d.fo)    types.push('Freq Overshoot');
+
+  const el = document.createElement('div');
+  el.className = 'log-item';
+  el.textContent = `${new Date().toLocaleTimeString()}  ${types.join(' + ')}`;
+  list.prepend(el);
+
+  logCount++;
+  document.getElementById('log-count').textContent = `${logCount} event${logCount!==1?'s':''}`;
+}
+
+// ── Packet rate counter ──────────────────────────────────────────────
+let pktCount = 0;
+setInterval(() => {
+  document.getElementById('kpps').textContent = pktCount + ' /s';
+  pktCount = 0;
+}, 1000);
+
+// ── WebSocket ────────────────────────────────────────────────────────
+function connect() {
+  const ws   = new WebSocket('ws://localhost:8765');
+  const pill = document.getElementById('ws-pill');
+
+  ws.onopen  = () => { pill.textContent='⬤ Connected';    pill.style.color='#3fb950'; };
+  ws.onclose = () => { pill.textContent='⬤ Reconnecting…'; pill.style.color='#f85149';
+                        setTimeout(connect, 3000); };
+  ws.onerror = () => { pill.textContent='⬤ Bridge not running'; pill.style.color='#e3b341'; };
+
+  ws.onmessage = (evt) => {
+    let d; try { d = JSON.parse(evt.data); } catch { return; }
+    pktCount++;
+
+    // ── raw display ──
+    document.getElementById('raw-json').textContent = JSON.stringify(d, null, 2);
+
+    // ── push rolling data ──
+    push(tL, (d.t/1000).toFixed(1)+'s');
+    push(vD, d.v);
+    push(iD, d.i);
+    push(fD, d.freq);
+    refreshCharts();
+
+    // ── KPIs ──
+    const vCls = d.sag ? 'yellow' : d.swell ? 'red' : 'green';
+    const iCls = d.oc  ? 'red'    : 'blue';
+    const fCls = (d.fu || d.fo) ? 'yellow' : 'green';
+
+    document.getElementById('kv').textContent  = d.v.toFixed(1)    + ' V';
+    document.getElementById('kv').className    = 'kv ' + vCls;
+    document.getElementById('ki').textContent  = d.i.toFixed(3)    + ' A';
+    document.getElementById('ki').className    = 'kv ' + iCls;
+    document.getElementById('kf').textContent  = d.freq.toFixed(3) + ' Hz';
+    document.getElementById('kf').className    = 'kv ' + fCls;
+    document.getElementById('kt').textContent  = (d.t / 1000).toFixed(0) + ' s';
+
+    // chart header tags
+    document.getElementById('v-tag').textContent = d.sag?'SAG':d.swell?'SWELL':'NORMAL';
+    document.getElementById('v-tag').style.color  = d.sag||d.swell?'#f85149':'#3fb950';
+    document.getElementById('f-tag').textContent = (d.fu||d.fo)?'OUT OF RANGE':'NORMAL';
+    document.getElementById('f-tag').style.color  = (d.fu||d.fo)?'#e3b341':'#3fb950';
+
+    // ── fault box + flags ──
+    const box   = document.getElementById('fault-box');
+    const badge = document.getElementById('sys-badge');
+    if (d.fault) {
+      box.textContent = 'FAULT DETECTED';
+      box.className   = 'fault-box fault';
+      badge.className = 'badge fault';
+      document.getElementById('sys-text').textContent = 'FAULT';
+    } else {
+      box.textContent = 'NORMAL';
+      box.className   = 'fault-box ok';
+      badge.className = 'badge ok';
+      document.getElementById('sys-text').textContent = 'Monitoring';
+    }
+
+    const flag = (id, active) => {
+      document.getElementById(id).className = 'flag' + (active ? ' active' : '');
+    };
+    flag('f-sag',   d.sag);
+    flag('f-swell', d.swell);
+    flag('f-oc',    d.oc);
+    flag('f-fu',    d.fu);
+    flag('f-fo',    d.fo);
+
+    // log only on rising edge (first packet where fault becomes true)
+    if (d.fault && !lastAnyFault) addLogEntry(d);
+    lastAnyFault = d.fault;
+  };
+}
+
+connect();
+</script>
+</body>
+</html>
