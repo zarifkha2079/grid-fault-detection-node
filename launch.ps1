@@ -12,10 +12,11 @@ $env:PATH = [System.Environment]::GetEnvironmentVariable("PATH","Machine") + ";"
             [System.Environment]::GetEnvironmentVariable("PATH","User")    + ";" +
             "C:\Users\zarif\AppData\Local\Programs\arduino-cli"
 
-# ── Kill any existing bridge ──────────────────────────────────────────
-Get-Process python -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -like "*bridge.py*" } |
-    Stop-Process -Force -ErrorAction SilentlyContinue
+# ── Release COM3: kill anything holding the serial port ──────────────
+Get-Process python, python3 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+# Also kill via WMI in case process name differs
+Get-WmiObject Win32_Process | Where-Object { $_.CommandLine -like "*bridge.py*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 2
 
 Write-Host "`n[1/3] Compiling and uploading sketch..." -ForegroundColor Cyan
 & $CLI compile --fqbn $BOARD $PSScriptRoot\grid_fault_detector
