@@ -21,11 +21,11 @@
 #define ACS_OFFSET      512         // ADC midpoint for zero current
 
 // ─── Fault Thresholds ──────────────────────────────────────────────
-#define VOLTAGE_NOM     120.0f      // Nominal RMS voltage (V)
-#define VOLTAGE_SAG     108.0f      // Undervoltage threshold (90% of nominal)
-#define VOLTAGE_SWELL   132.0f      // Overvoltage threshold (110% of nominal)
+#define VOLTAGE_NOM     9.0f        // Nominal RMS voltage (V) — 9V AC test supply
+#define VOLTAGE_SAG     8.1f        // Undervoltage threshold (90% of nominal)
+#define VOLTAGE_SWELL   9.9f        // Overvoltage threshold (110% of nominal)
 
-#define CURRENT_MAX     4.5f        // Overcurrent threshold (A)
+#define CURRENT_MAX     0.5f        // Overcurrent threshold (A) — for low-current test load
 
 #define FREQ_NOM        60.0f       // Nominal frequency (Hz)
 #define FREQ_MIN        59.5f       // Frequency undershoot threshold

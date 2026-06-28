@@ -85,12 +85,12 @@
     <div class="kpi">
       <div class="kl">Voltage RMS</div>
       <div class="kv green" id="kv">— V</div>
-      <div class="ks">Nom: 120 V ±10%</div>
+      <div class="ks">Nom: 9 V ±10%</div>
     </div>
     <div class="kpi">
       <div class="kl">Current RMS</div>
       <div class="kv blue" id="ki">— A</div>
-      <div class="ks">Max: 4.5 A</div>
+      <div class="ks">Max: 0.5 A</div>
     </div>
     <div class="kpi">
       <div class="kl">Frequency</div>
@@ -198,10 +198,10 @@ function mkChart(id, yLabel, yMin, yMax, color, refLines=[]) {
   });
 }
 
-const vChart = mkChart('vChart','Voltage (V)',  80, 160, '#58a6ff',
-  [{v:108,c:'#e3b341',label:'Sag 108V'},{v:132,c:'#f85149',label:'Swell 132V'}]);
-const iChart = mkChart('iChart','Current (A)',  0,  6,   '#e3b341',
-  [{v:4.5,c:'#f85149',label:'Max 4.5A'}]);
+const vChart = mkChart('vChart','Voltage (V)',  0, 15, '#58a6ff',
+  [{v:8.1,c:'#e3b341',label:'Sag 8.1V'},{v:9.9,c:'#f85149',label:'Swell 9.9V'}]);
+const iChart = mkChart('iChart','Current (A)',  0,  1,   '#e3b341',
+  [{v:0.5,c:'#f85149',label:'Max 0.5A'}]);
 const fChart = mkChart('fChart','Freq (Hz)',   59, 61,  '#3fb950',
   [{v:59.5,c:'#e3b341',label:'59.5Hz'},{v:60.5,c:'#e3b341',label:'60.5Hz'}]);
 
