@@ -42,7 +42,7 @@ async def serial_reader(port: str, baud: int):
             await asyncio.gather(*[c.send(msg) for c in list(CLIENTS)])
 
 
-async def ws_handler(websocket, path):
+async def ws_handler(websocket):
     CLIENTS.add(websocket)
     print(f"[bridge] Browser connected  ({len(CLIENTS)} client(s))")
     try:

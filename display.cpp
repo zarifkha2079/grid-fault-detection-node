@@ -1,6 +1,7 @@
 #include "display.h"
 
 #if LCD_ENABLED
+#include <Arduino.h>
 #include <LiquidCrystal_I2C.h>
 
 static LiquidCrystal_I2C lcd(LCD_ADDR, LCD_COLS, LCD_ROWS);
