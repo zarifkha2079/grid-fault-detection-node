@@ -41,7 +41,8 @@ void loop() {
     // ── 3. Compute RMS voltage and current ─────────────────────────
     rms_calculate(vBuf, iBuf, SAMPLES_PER_WINDOW);
 
-    // ── 4. Get latest line frequency ───────────────────────────────
+    // ── 4. Measure line frequency from voltage samples ─────────────
+    zero_crossing_update(vBuf, SAMPLES_PER_WINDOW);
     float freq = zero_crossing_get_frequency();
 
     // ── 5. Run fault detection ─────────────────────────────────────

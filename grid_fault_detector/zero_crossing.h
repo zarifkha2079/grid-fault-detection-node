@@ -2,14 +2,12 @@
 #define ZERO_CROSSING_H
 
 #include "config.h"
+#include <stdint.h>
 
-extern float lineFrequency;  // in Hz, updated each cycle
+extern float lineFrequency;
 
-// Call once in setup() — attaches interrupt to voltage zero-crossing pin
-// Uses digital interrupt pin (default: pin 2 on Mega)
 void zero_crossing_init();
-
-// Returns the most recently measured line frequency
+void zero_crossing_update(int16_t* vSamples, uint16_t n);
 float zero_crossing_get_frequency();
 
 #endif // ZERO_CROSSING_H

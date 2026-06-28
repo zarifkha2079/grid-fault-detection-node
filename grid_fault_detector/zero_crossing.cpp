@@ -1,42 +1,28 @@
 #include "zero_crossing.h"
 #include <Arduino.h>
 
-// ─── Config ────────────────────────────────────────────────────────
-// Connect the ZMPT101B digital comparator output (or a comparator circuit)
-// to this pin. Triggers on rising edge = positive zero crossing.
-#define ZC_PIN  2   // INT0 on Mega (must be a hardware interrupt pin)
+float lineFrequency = FREQ_NOM;
 
-// ─── State ─────────────────────────────────────────────────────────
-float lineFrequency = FREQ_NOM;   // default to nominal until measured
-
-static volatile unsigned long lastCrossingUs = 0;
-static volatile unsigned long periodUs       = 0;
-
-// ─── ISR ───────────────────────────────────────────────────────────
-// Fires on every rising zero-crossing edge.
-// Measures microseconds between crossings = one full AC period.
-static void zc_isr() {
-    unsigned long now = micros();
-    if (lastCrossingUs != 0) {
-        periodUs = now - lastCrossingUs;
-    }
-    lastCrossingUs = now;
-}
-
-// ─── Init ──────────────────────────────────────────────────────────
 void zero_crossing_init() {
-    pinMode(ZC_PIN, INPUT);
-    attachInterrupt(digitalPinToInterrupt(ZC_PIN), zc_isr, RISING);
+    // No hardware pin needed — frequency is measured from analog samples
 }
 
-// ─── Frequency Getter ──────────────────────────────────────────────
+// Count positive-going zero crossings in the voltage buffer to derive frequency.
+// Called from the main loop after each sample window is collected.
+void zero_crossing_update(int16_t* vSamples, uint16_t n) {
+    uint16_t crossings = 0;
+    for (uint16_t i = 1; i < n; i++) {
+        if (vSamples[i - 1] < 0 && vSamples[i] >= 0) {
+            crossings++;
+        }
+    }
+
+    if (crossings > 0) {
+        float windowSec = (float)n / (float)SAMPLE_RATE_HZ;
+        lineFrequency = (float)crossings / windowSec;
+    }
+}
+
 float zero_crossing_get_frequency() {
-    noInterrupts();
-    unsigned long p = periodUs;
-    interrupts();
-
-    if (p == 0) return FREQ_NOM;  // not measured yet
-
-    lineFrequency = 1000000.0f / (float)p;
     return lineFrequency;
 }
